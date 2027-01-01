@@ -138,6 +138,11 @@ export default {
                 .setDescription("The PRs that will be merged as: rebar/number or pylon/number comma-separated eg rebar/1,pylon/2")
                 .setRequired(true)
         )
+        .addBooleanOption(opt =>
+            opt.setName("ping_developers")
+                .setDescription("Whether to ping the developer role. On by default")
+                .setRequired(false)
+        )
         .setContexts(InteractionContextType.Guild),
 
     async execute(interaction: ChatInputCommandInteraction) {
@@ -180,20 +185,23 @@ export default {
             return;
         }
 
+        const pingDevelopers = interaction.options.getBoolean("ping_developers") !== false;
         const lines = ["🚨 MERGING SOON 🚨"];
         for (const summary of summaries) {
             lines.push("", summary.title, ...summary.issueLines, summary.reviewSummary);
         }
-        lines.push("", `<@&${developerRoleId}>`);
+        if (pingDevelopers) {
+            lines.push("", `<@&${developerRoleId}>`);
+        }
         const announcementMessages = splitAnnouncement(lines);
         await interaction.editReply({
             content: announcementMessages[0],
-            allowedMentions: { roles: [developerRoleId] }
+            allowedMentions: { roles: pingDevelopers ? [developerRoleId] : [] }
         });
         for (const message of announcementMessages.slice(1)) {
             await interaction.followUp({
                 content: message,
-                allowedMentions: { roles: [developerRoleId] }
+                allowedMentions: { roles: pingDevelopers ? [developerRoleId] : [] }
             });
         }
     }
