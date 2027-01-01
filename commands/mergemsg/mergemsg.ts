@@ -138,7 +138,6 @@ export default {
                 .setDescription("The PRs that will be merged as: rebar/number or pylon/number comma-separated eg rebar/1,pylon/2")
                 .setRequired(true)
         )
-        .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
         .setContexts(InteractionContextType.Guild),
 
     async execute(interaction: ChatInputCommandInteraction) {
