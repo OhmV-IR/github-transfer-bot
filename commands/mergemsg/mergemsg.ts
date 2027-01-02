@@ -201,11 +201,8 @@ export default {
         }
 
         const ping = interaction.options.getBoolean("ping") !== false;
-        const lines = ["🚨 MERGING SOON 🚨"];
-        for (const [index, summary] of summaries.entries()) {
-            if (index === 0) {
-                lines.push("");
-            }
+        const lines = ["# **🚨 MERGING SOON 🚨**"];
+        for (const summary of summaries) {
             lines.push(
                 `${summary.title} - ${summary.author} - ${summary.reviewSummary}`,
                 ...summary.issueLines
