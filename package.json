@@ -1,6 +1,6 @@
 {
   "name": "github-transfer-bot",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Discord bot to transfer issues from a forum post onto a github repository",
   "homepage": "https://github.com/OhmV-IR/github-transfer-bot#readme",
   "bugs": {

@@ -154,8 +154,8 @@ export default {
                 .setRequired(true)
         )
         .addBooleanOption(opt =>
-            opt.setName("ping_developers")
-                .setDescription("Whether to ping the developer role. On by default")
+            opt.setName("ping")
+                .setDescription("Whether to ping the developer role and linked PR authors. On by default")
                 .setRequired(false)
         )
         .setContexts(InteractionContextType.Guild),
@@ -200,7 +200,7 @@ export default {
             return;
         }
 
-        const pingDevelopers = interaction.options.getBoolean("ping_developers") !== false;
+        const ping = interaction.options.getBoolean("ping") !== false;
         const lines = ["🚨 MERGING SOON 🚨"];
         for (const summary of summaries) {
             lines.push(
@@ -209,7 +209,7 @@ export default {
                 ...summary.issueLines
             );
         }
-        if (pingDevelopers) {
+        if (ping) {
             lines.push("", `<@&${developerRoleId}>`);
         }
         const announcementMessages = splitAnnouncement(lines);
@@ -220,8 +220,8 @@ export default {
             content: announcementMessages[0],
             flags: MessageFlags.SuppressEmbeds,
             allowedMentions: {
-                roles: pingDevelopers ? [developerRoleId] : [],
-                users: mentionedUsers
+                roles: ping ? [developerRoleId] : [],
+                users: ping ? mentionedUsers : []
             }
         });
         for (const message of announcementMessages.slice(1)) {
@@ -229,8 +229,8 @@ export default {
                 content: message,
                 flags: MessageFlags.SuppressEmbeds,
                 allowedMentions: {
-                    roles: pingDevelopers ? [developerRoleId] : [],
-                    users: mentionedUsers
+                    roles: ping ? [developerRoleId] : [],
+                    users: ping ? mentionedUsers : []
                 }
             });
         }
