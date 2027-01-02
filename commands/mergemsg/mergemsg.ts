@@ -2,6 +2,7 @@ import { ChatInputCommandInteraction, GuildMember, SlashCommandBuilder, Permissi
 import { Octokit } from "@octokit/rest";
 import dotenv from "dotenv";
 import { permissionRoleName } from "../grantpermission/grantpermission.js";
+import { discordToGithubID } from "../linkgh/linkgh.js";
 dotenv.config();
 
 if (!process.env.GITHUB_TOKEN) {
@@ -34,9 +35,22 @@ type PullRequestInput = {
 
 type PullRequestSummary = {
     title: string;
+    author: string;
     issueLines: string[];
     reviewSummary: string;
 };
+
+function formatAuthor(githubLogin: string | null): string {
+    if (!githubLogin) {
+        return "Unknown";
+    }
+
+    const linkedDiscordId = [...discordToGithubID.entries()].find(([, linkedGithubLogin]) =>
+        linkedGithubLogin.toLowerCase() === githubLogin.toLowerCase()
+    )?.[0];
+
+    return linkedDiscordId ? `<@${linkedDiscordId}>` : githubLogin;
+}
 
 function formatIssueLines(issues: Array<{ number: number; url: string }>): string[] {
     if (!issues.length) {
@@ -119,13 +133,14 @@ async function getPullRequestSummary({ repo, number }: PullRequestInput) {
     }
 
     const approvals = [...latestReviews.values()].filter(review => review.state === "APPROVED").length;
-    const changesRequested = [...latestReviews.values()].filter(review => review.state === "CHANGES_REQUESTED").length;
+    const totalReviews = latestReviews.size;
     const linkedIssues = linkedPullRequest.closingIssuesReferences.nodes;
 
     return {
-        title: `[#${pullResponse.data.number} - ${pullResponse.data.title}](${pullResponse.data.html_url})`,
+        title: `[${repo}#${pullResponse.data.number} - ${pullResponse.data.title}](${pullResponse.data.html_url})`,
+        author: formatAuthor(pullResponse.data.user?.login ?? null),
         issueLines: formatIssueLines(linkedIssues),
-        reviewSummary: `-> ${approvals} Review approval${approvals === 1 ? "" : "s"}, ${changesRequested} requesting change${changesRequested === 1 ? "" : "s"}`
+        reviewSummary: `${approvals}/${totalReviews} approvals`
     };
 }
 
@@ -187,29 +202,36 @@ export default {
 
         const pingDevelopers = interaction.options.getBoolean("ping_developers") !== false;
         const lines = ["🚨 MERGING SOON 🚨"];
-        for (const repo of ["rebar", "pylon"] as const) {
-            const repoSummaries = summaries.filter((_, index) => pullRequests[index].repo === repo);
-            if (repoSummaries.length) {
-                lines.push("", `**${repo === "rebar" ? "Rebar" : "Pylon"}:**`);
-                for (const summary of repoSummaries) {
-                    lines.push(summary.title, ...summary.issueLines, summary.reviewSummary);
-                }
-            }
+        for (const summary of summaries) {
+            lines.push(
+                "",
+                `${summary.title} - ${summary.author} - ${summary.reviewSummary}`,
+                ...summary.issueLines
+            );
         }
         if (pingDevelopers) {
             lines.push("", `<@&${developerRoleId}>`);
         }
         const announcementMessages = splitAnnouncement(lines);
+        const mentionedUsers = [...new Set(summaries
+            .flatMap(summary => [...summary.author.matchAll(/<@(\d+)>/g)])
+            .map(match => match[1]))];
         await interaction.editReply({
             content: announcementMessages[0],
             flags: MessageFlags.SuppressEmbeds,
-            allowedMentions: { roles: pingDevelopers ? [developerRoleId] : [] }
+            allowedMentions: {
+                roles: pingDevelopers ? [developerRoleId] : [],
+                users: mentionedUsers
+            }
         });
         for (const message of announcementMessages.slice(1)) {
             await interaction.followUp({
                 content: message,
                 flags: MessageFlags.SuppressEmbeds,
-                allowedMentions: { roles: pingDevelopers ? [developerRoleId] : [] }
+                allowedMentions: {
+                    roles: pingDevelopers ? [developerRoleId] : [],
+                    users: mentionedUsers
+                }
             });
         }
     }
