@@ -1,4 +1,4 @@
-import { ChatInputCommandInteraction, GuildMember, SlashCommandBuilder, PermissionFlagsBits, InteractionContextType } from "discord.js";
+import { ChatInputCommandInteraction, GuildMember, SlashCommandBuilder, PermissionFlagsBits, InteractionContextType, MessageFlags } from "discord.js";
 import { Octokit } from "@octokit/rest";
 import dotenv from "dotenv";
 import { permissionRoleName } from "../grantpermission/grantpermission.js";
@@ -187,8 +187,14 @@ export default {
 
         const pingDevelopers = interaction.options.getBoolean("ping_developers") !== false;
         const lines = ["🚨 MERGING SOON 🚨"];
-        for (const summary of summaries) {
-            lines.push("", summary.title, ...summary.issueLines, summary.reviewSummary);
+        for (const repo of ["rebar", "pylon"] as const) {
+            const repoSummaries = summaries.filter((_, index) => pullRequests[index].repo === repo);
+            if (repoSummaries.length) {
+                lines.push("", `**${repo === "rebar" ? "Rebar" : "Pylon"}:**`);
+                for (const summary of repoSummaries) {
+                    lines.push(summary.title, ...summary.issueLines, summary.reviewSummary);
+                }
+            }
         }
         if (pingDevelopers) {
             lines.push("", `<@&${developerRoleId}>`);
@@ -196,11 +202,13 @@ export default {
         const announcementMessages = splitAnnouncement(lines);
         await interaction.editReply({
             content: announcementMessages[0],
+            flags: MessageFlags.SuppressEmbeds,
             allowedMentions: { roles: pingDevelopers ? [developerRoleId] : [] }
         });
         for (const message of announcementMessages.slice(1)) {
             await interaction.followUp({
                 content: message,
+                flags: MessageFlags.SuppressEmbeds,
                 allowedMentions: { roles: pingDevelopers ? [developerRoleId] : [] }
             });
         }
