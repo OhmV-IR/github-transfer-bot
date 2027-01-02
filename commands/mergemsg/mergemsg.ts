@@ -202,9 +202,11 @@ export default {
 
         const ping = interaction.options.getBoolean("ping") !== false;
         const lines = ["🚨 MERGING SOON 🚨"];
-        for (const summary of summaries) {
+        for (const [index, summary] of summaries.entries()) {
+            if (index === 0) {
+                lines.push("");
+            }
             lines.push(
-                "",
                 `${summary.title} - ${summary.author} - ${summary.reviewSummary}`,
                 ...summary.issueLines
             );
@@ -216,16 +218,13 @@ export default {
         const mentionedUsers = [...new Set(summaries
             .flatMap(summary => [...summary.author.matchAll(/<@(\d+)>/g)])
             .map(match => match[1]))];
-        await interaction.editReply({
-            content: announcementMessages[0],
-            flags: MessageFlags.SuppressEmbeds,
-            allowedMentions: {
-                roles: ping ? [developerRoleId] : [],
-                users: ping ? mentionedUsers : []
-            }
-        });
-        for (const message of announcementMessages.slice(1)) {
-            await interaction.followUp({
+        const channel = interaction.channel;
+        if (!channel?.isSendable()) {
+            await interaction.editReply("ERROR: Could not send the merge announcement in this channel");
+            return;
+        }
+        for (const message of announcementMessages) {
+            await channel.send({
                 content: message,
                 flags: MessageFlags.SuppressEmbeds,
                 allowedMentions: {
@@ -234,5 +233,6 @@ export default {
                 }
             });
         }
+        await interaction.deleteReply();
     }
 }
